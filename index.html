@@ -384,6 +384,143 @@
                 padding: 3rem;
             }
         }
+        
+        /* Reveal Animations - Museum-Style Illumination */
+        :root {
+            --reveal-duration: 900ms;
+            --reveal-stagger: 120ms;
+            --reveal-distance: 24px;
+            --reveal-easing: cubic-bezier(0.22, 0.61, 0.36, 1);
+        }
+        
+        /* Respect user's motion preferences */
+        @media (prefers-reduced-motion: reduce) {
+            :root {
+                --reveal-duration: 0.01ms;
+                --reveal-stagger: 0ms;
+                --reveal-distance: 0px;
+            }
+            
+            .reveal {
+                opacity: 1 !important;
+                transform: none !important;
+            }
+        }
+        
+        /* Base reveal state - elements begin veiled */
+        .reveal {
+            opacity: 0;
+            transform: translateY(var(--reveal-distance));
+            transition: 
+                opacity var(--reveal-duration) var(--reveal-easing),
+                transform var(--reveal-duration) var(--reveal-easing);
+            will-change: opacity, transform;
+        }
+        
+        /* Revealed state - like a spotlight illuminating an artifact */
+        .reveal.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* Landing section elements - grand entrance */
+        .landing .reveal-hero {
+            --reveal-distance: 40px;
+            --reveal-duration: 1200ms;
+        }
+        
+        .landing .reveal-subtitle {
+            --reveal-distance: 30px;
+            --reveal-duration: 1000ms;
+            transition-delay: calc(var(--reveal-stagger) * 2);
+        }
+        
+        .landing .reveal-scroll {
+            --reveal-distance: 20px;
+            --reveal-duration: 800ms;
+            transition-delay: calc(var(--reveal-stagger) * 4);
+        }
+        
+        /* Specimen visual column - the artifact */
+        .specimen-visual .reveal-svg {
+            --reveal-distance: 30px;
+            --reveal-duration: 1000ms;
+        }
+        
+        .specimen-visual .reveal-number {
+            --reveal-distance: 16px;
+            --reveal-duration: 700ms;
+            transition-delay: calc(var(--reveal-stagger) * 1);
+        }
+        
+        .specimen-visual .reveal-title {
+            --reveal-distance: 40px;
+            --reveal-duration: 900ms;
+            transition-delay: calc(var(--reveal-stagger) * 2);
+        }
+        
+        .specimen-visual .reveal-year {
+            --reveal-distance: 12px;
+            --reveal-duration: 600ms;
+            transition-delay: calc(var(--reveal-stagger) * 3);
+        }
+        
+        /* Specimen info column - the documentation */
+        .specimen-info .reveal-meta {
+            --reveal-distance: 20px;
+            --reveal-duration: 700ms;
+            transition-delay: calc(var(--reveal-stagger) * 1);
+        }
+        
+        .specimen-info .reveal-description {
+            --reveal-distance: 24px;
+            --reveal-duration: 800ms;
+            transition-delay: calc(var(--reveal-stagger) * 2);
+        }
+        
+        .specimen-info .reveal-stats {
+            --reveal-distance: 16px;
+            --reveal-duration: 700ms;
+            transition-delay: calc(var(--reveal-stagger) * 4);
+        }
+        
+        /* Individual stat items - subtle stagger within stats */
+        .specimen-info .reveal-stats .stat-item {
+            opacity: 0;
+            transform: translateY(12px);
+            transition: 
+                opacity var(--reveal-duration) var(--reveal-easing),
+                transform var(--reveal-duration) var(--reveal-easing);
+        }
+        
+        .specimen-info .reveal-stats.is-visible .stat-item:nth-child(1) { transition-delay: 0ms; opacity: 1; transform: translateY(0); }
+        .specimen-info .reveal-stats.is-visible .stat-item:nth-child(2) { transition-delay: 60ms; opacity: 1; transform: translateY(0); }
+        .specimen-info .reveal-stats.is-visible .stat-item:nth-child(3) { transition-delay: 120ms; opacity: 1; transform: translateY(0); }
+        .specimen-info .reveal-stats.is-visible .stat-item:nth-child(4) { transition-delay: 180ms; opacity: 1; transform: translateY(0); }
+        
+        /* Optional: Subtle scale for the SVG diagrams */
+        .specimen-visual .reveal-svg svg {
+            transition: transform 1.2s var(--reveal-easing);
+            transform: scale(0.98);
+        }
+        
+        .specimen-visual .reveal-svg.is-visible svg {
+            transform: scale(1);
+        }
+        
+        /* Ensure content is visible if JS fails */
+        .no-js .reveal,
+        .no-js .reveal-svg,
+        .no-js .reveal-number,
+        .no-js .reveal-title,
+        .no-js .reveal-year,
+        .no-js .reveal-meta,
+        .no-js .reveal-description,
+        .no-js .reveal-stats,
+        .no-js .stat-item {
+            opacity: 1 !important;
+            transform: none !important;
+        }
     </style>
 </head>
 <body>
@@ -2430,5 +2567,136 @@
         </div>
     </section>
 
+    <script>
+        /**
+         * Hall of Weights - Reveal System
+         * Museum-quality scroll-triggered illumination
+         */
+        (function() {
+            'use strict';
+            
+            // Early exit if reduced motion is preferred
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            
+            // Reveal threshold - how much of element must be visible (0-1)
+            const REVEAL_THRESHOLD = 0.15;
+            
+            // Root margin - triggers slightly before element enters viewport
+            const ROOT_MARGIN = '-50px 0px -100px 0px';
+            
+            /**
+             * Initialize reveal system
+             */
+            function initRevealSystem() {
+                // Add .reveal classes to elements
+                markRevealableElements();
+                
+                // If reduced motion, reveal all immediately without animation
+                if (prefersReducedMotion) {
+                    document.querySelectorAll('.reveal').forEach(el => {
+                        el.classList.add('is-visible');
+                    });
+                    return;
+                }
+                
+                // Set up Intersection Observer
+                setupObserver();
+                
+                // Reveal landing section immediately (it's already visible on load)
+                revealLandingSection();
+            }
+            
+            /**
+             * Mark elements with appropriate reveal classes
+             */
+            function markRevealableElements() {
+                // Landing section
+                const landingTitle = document.querySelector('.landing-title');
+                const landingSubtitle = document.querySelector('.landing-subtitle');
+                const landingScroll = document.querySelector('.landing-scroll');
+                
+                if (landingTitle) {
+                    landingTitle.classList.add('reveal', 'reveal-hero');
+                }
+                if (landingSubtitle) {
+                    landingSubtitle.classList.add('reveal', 'reveal-subtitle');
+                }
+                if (landingScroll) {
+                    landingScroll.classList.add('reveal', 'reveal-scroll');
+                }
+                
+                // Each specimen
+                document.querySelectorAll('.specimen').forEach(specimen => {
+                    // Visual column elements
+                    const svg = specimen.querySelector('.specimen-svg');
+                    const number = specimen.querySelector('.specimen-number');
+                    const title = specimen.querySelector('.specimen-title');
+                    const year = specimen.querySelector('.specimen-year');
+                    
+                    if (svg) svg.classList.add('reveal', 'reveal-svg');
+                    if (number) number.classList.add('reveal', 'reveal-number');
+                    if (title) title.classList.add('reveal', 'reveal-title');
+                    if (year) year.classList.add('reveal', 'reveal-year');
+                    
+                    // Info column elements
+                    const meta = specimen.querySelector('.specimen-meta');
+                    const description = specimen.querySelector('.specimen-description');
+                    const stats = specimen.querySelector('.specimen-stats');
+                    
+                    if (meta) meta.classList.add('reveal', 'reveal-meta');
+                    if (description) description.classList.add('reveal', 'reveal-description');
+                    if (stats) stats.classList.add('reveal', 'reveal-stats');
+                });
+            }
+            
+            /**
+             * Set up Intersection Observer for reveal triggers
+             */
+            function setupObserver() {
+                const observerOptions = {
+                    root: null,
+                    rootMargin: ROOT_MARGIN,
+                    threshold: REVEAL_THRESHOLD
+                };
+                
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            // Reveal this element
+                            entry.target.classList.add('is-visible');
+                            
+                            // Unobserve after reveal (animation plays once)
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                }, observerOptions);
+                
+                // Observe all revealable elements
+                document.querySelectorAll('.reveal').forEach(el => {
+                    observer.observe(el);
+                });
+            }
+            
+            /**
+             * Reveal landing section elements with slight delay for dramatic effect
+             */
+            function revealLandingSection() {
+                const landingElements = document.querySelectorAll('.landing .reveal');
+                
+                landingElements.forEach((el, index) => {
+                    setTimeout(() => {
+                        el.classList.add('is-visible');
+                    }, index * 150);
+                });
+            }
+            
+            // Initialize when DOM is ready
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initRevealSystem);
+            } else {
+                initRevealSystem();
+            }
+        })();
+    </script>
 </body>
 </html>
